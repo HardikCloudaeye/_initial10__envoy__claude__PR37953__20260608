@@ -180,11 +180,10 @@ class GuardDeprecationRunner(runner.Runner):
                 else:
                     self.log.warning(f"Dry run: not creating issue '{title}' for {login}")
                 return
-        except _github.exceptions.IssueCreateError:
+        except gidgethub.Exception:
             self.log.warning(
-                f"Unable to assign issue {title} to {login}. Add them to the Envoy proxy org "
+                f"unable to assign issue {title} to {login}. Add them to the Envoy proxy org"
                 "and assign it their way.")
-
         try:
             extra_log = ""
             if login:
@@ -196,7 +195,7 @@ class GuardDeprecationRunner(runner.Runner):
                 self.log.notice(f"Created issue '{title}'{extra_log}")
             else:
                 self.log.warning(f"Dry run: not creating issue '{title}'{extra_log}")
-        except _github.exceptions.IssueCreateError as e:
+        except gidgethub.Exception as e:
             self.log.error("Github error while creating issue.\n{e}")
             raise DeprecateGuardsError(e)
 
@@ -248,8 +247,14 @@ class GuardDeprecationRunner(runner.Runner):
         return (f"{runtime_guard} deprecation", change_title, login, f"commit {commit.hexsha}")
 
     async def _login_for(self, commit: git.Commit) -> str | None:
-        gh_commit = await self.repo.getitem(f"commits/{commit.hexsha}")
-        return gh_commit["author"]["login"]
+        # Use the commit author's email to search through users for their login.
+        user_str = commit.author.email.split('@')[0]
+        try:
+            async for user in self.github.getiter(f"/search/users?q={user_str}+in:login"):
+                return user["login"]
+        except gidgethub.BadRequest as e:
+            self.log.error("Failed querying search/users\n{e}")
+            raise e
 
     def _should_flip(self, commit: git.Commit,
                      runtime_guard: str) -> tuple[str, int, git.Commit] | None:

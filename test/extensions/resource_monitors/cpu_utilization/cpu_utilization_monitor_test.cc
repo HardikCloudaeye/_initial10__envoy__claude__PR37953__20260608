@@ -42,7 +42,7 @@ private:
   absl::optional<EnvoyException> error_;
 };
 
-TEST(HostCpuUtilizationMonitorTest, ComputesCorrectUsage) {
+TEST(CpuUtilizationMonitorTest, ComputesCorrectUsage) {
   envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig config;
   auto stats_reader = std::make_unique<MockCpuStatsReader>();
   EXPECT_CALL(*stats_reader, getCpuTimes())
@@ -63,19 +63,20 @@ TEST(HostCpuUtilizationMonitorTest, ComputesCorrectUsage) {
   EXPECT_DOUBLE_EQ(resource.pressure(), 0.07375); // dampening
 }
 
-TEST(HostCpuUtilizationMonitorTest, GetsErroneousStatsDenominator) {
+TEST(CpuUtilizationMonitorTest, GetsErroneousStatsDenominator) {
   envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig config;
   auto stats_reader = std::make_unique<MockCpuStatsReader>();
   EXPECT_CALL(*stats_reader, getCpuTimes())
       .WillOnce(Return(CpuTimes{true, 100, 100}))
       .WillOnce(Return(CpuTimes{true, 100, 99}));
   auto monitor = std::make_unique<CpuUtilizationMonitor>(config, std::move(stats_reader));
+
   ResourcePressure resource;
   monitor->updateResourceUsage(resource);
   ASSERT_TRUE(resource.hasError());
 }
 
-TEST(HostCpuUtilizationMonitorTest, GetsErroneousStatsNumerator) {
+TEST(CpuUtilizationMonitorTest, GetsErroneousStatsNumerator) {
   envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig config;
   auto stats_reader = std::make_unique<MockCpuStatsReader>();
   EXPECT_CALL(*stats_reader, getCpuTimes())
@@ -88,78 +89,8 @@ TEST(HostCpuUtilizationMonitorTest, GetsErroneousStatsNumerator) {
   ASSERT_TRUE(resource.hasError());
 }
 
-TEST(HostCpuUtilizationMonitorTest, ReportsError) {
+TEST(CpuUtilizationMonitorTest, ReportsError) {
   envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig config;
-  auto stats_reader = std::make_unique<MockCpuStatsReader>();
-  EXPECT_CALL(*stats_reader, getCpuTimes())
-      .WillOnce(Return(CpuTimes{false, 0, 0}))
-      .WillOnce(Return(CpuTimes{false, 0, 0}))
-      .WillOnce(Return(CpuTimes{false, 0, 200}));
-  auto monitor = std::make_unique<CpuUtilizationMonitor>(config, std::move(stats_reader));
-
-  ResourcePressure resource;
-  monitor->updateResourceUsage(resource);
-  ASSERT_TRUE(resource.hasError());
-
-  monitor->updateResourceUsage(resource);
-  ASSERT_TRUE(resource.hasError());
-}
-
-TEST(ContainerCpuUsageMonitorTest, ComputesCorrectUsage) {
-  envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig config;
-  config.set_mode(
-      envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig::CONTAINER);
-  auto stats_reader = std::make_unique<MockCpuStatsReader>();
-  EXPECT_CALL(*stats_reader, getCpuTimes())
-      .WillOnce(Return(CpuTimes{true, 1101, 1001}))
-      .WillOnce(Return(CpuTimes{true, 1102, 1002}))
-      .WillOnce(Return(CpuTimes{true, 1103, 1003}));
-  auto monitor = std::make_unique<CpuUtilizationMonitor>(config, std::move(stats_reader));
-
-  ResourcePressure resource;
-  monitor->updateResourceUsage(resource);
-  ASSERT_TRUE(resource.hasPressure());
-  ASSERT_FALSE(resource.hasError());
-  EXPECT_DOUBLE_EQ(resource.pressure(), 0.05);
-
-  monitor->updateResourceUsage(resource);
-  ASSERT_TRUE(resource.hasPressure());
-  ASSERT_FALSE(resource.hasError());
-  EXPECT_DOUBLE_EQ(resource.pressure(), 0.0975);
-}
-
-TEST(ContainerCpuUsageMonitorTest, GetsErroneousStatsDenominator) {
-  envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig config;
-  config.set_mode(
-      envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig::CONTAINER);
-  auto stats_reader = std::make_unique<MockCpuStatsReader>();
-  EXPECT_CALL(*stats_reader, getCpuTimes())
-      .WillOnce(Return(CpuTimes{true, 1000, 100}))
-      .WillOnce(Return(CpuTimes{true, 1001, 99}));
-  auto monitor = std::make_unique<CpuUtilizationMonitor>(config, std::move(stats_reader));
-  ResourcePressure resource;
-  monitor->updateResourceUsage(resource);
-  ASSERT_TRUE(resource.hasError());
-}
-
-TEST(ContainerCpuUsageMonitorTest, GetsErroneousStatsNumerator) {
-  envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig config;
-  config.set_mode(
-      envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig::CONTAINER);
-  auto stats_reader = std::make_unique<MockCpuStatsReader>();
-  EXPECT_CALL(*stats_reader, getCpuTimes())
-      .WillOnce(Return(CpuTimes{true, 1000, 101}))
-      .WillOnce(Return(CpuTimes{true, 999, 102}));
-  auto monitor = std::make_unique<CpuUtilizationMonitor>(config, std::move(stats_reader));
-  ResourcePressure resource;
-  monitor->updateResourceUsage(resource);
-  ASSERT_TRUE(resource.hasError());
-}
-
-TEST(ContainerCpuUtilizationMonitorTest, ReportsError) {
-  envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig config;
-  config.set_mode(
-      envoy::extensions::resource_monitors::cpu_utilization::v3::CpuUtilizationConfig::CONTAINER);
   auto stats_reader = std::make_unique<MockCpuStatsReader>();
   EXPECT_CALL(*stats_reader, getCpuTimes())
       .WillOnce(Return(CpuTimes{false, 0, 0}))

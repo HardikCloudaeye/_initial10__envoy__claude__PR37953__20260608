@@ -210,9 +210,9 @@ using DefaultLoadBalancerSubsetInfo = ConstSingleton<LoadBalancerSubsetInfoImpl>
 class SubsetLoadBalancerConfig : public Upstream::LoadBalancerConfig {
 public:
   SubsetLoadBalancerConfig(Server::Configuration::ServerFactoryContext& factory_context,
-                           const SubsetLbConfigProto& config, absl::Status& creation_status);
+                           const SubsetLbConfigProto& subset_config);
   SubsetLoadBalancerConfig(Server::Configuration::ServerFactoryContext& factory_context,
-                           const ClusterProto& cluster, absl::Status& creation_status);
+                           const ClusterProto& cluster);
   SubsetLoadBalancerConfig(LoadBalancerSubsetInfoPtr subset_info,
                            TypedLoadBalancerFactory* child_factory,
                            LoadBalancerConfigPtr child_config);

@@ -336,22 +336,6 @@ envoy_cc_test_library(
     ],
 )
 
-envoy_proto_library(
-    name = "async_round_robin_proto",
-    srcs = ["async_round_robin.proto"],
-)
-
-envoy_cc_test_library(
-    name = "async_round_robin_lb",
-    srcs = ["async_round_robin_lb.cc"],
-    hdrs = ["async_round_robin_lb.h"],
-    deps = [
-        "//source/common/router:router_lib",
-        "//source/extensions/load_balancing_policies/round_robin:config",
-        "//test/integration:async_round_robin_proto_cc_proto",
-    ],
-)
-
 envoy_cc_test(
     name = "drain_close_integration_test",
     size = "large",
@@ -999,7 +983,6 @@ envoy_cc_test_library(
     ],
     rbe_pool = "6gig",
     deps = [
-        ":async_round_robin_lb",
         ":integration_lib_light",
         ":test_host_predicate_lib",
         "//envoy/event:timer_interface",
@@ -1212,7 +1195,6 @@ envoy_cc_test_library(
     ],
     rbe_pool = "6gig",
     deps = [
-        ":async_round_robin_lb",
         ":autonomous_upstream_lib",
         ":fake_upstream_lib",
         ":integration_tcp_client_lib",

@@ -24,13 +24,9 @@ public:
                                               Random::RandomGenerator& random,
                                               TimeSource& time_source) override;
 
-  absl::StatusOr<Upstream::LoadBalancerConfigPtr>
+  Upstream::LoadBalancerConfigPtr
   loadConfig(Server::Configuration::ServerFactoryContext& factory_context,
              const Protobuf::Message& config) override;
-
-  absl::StatusOr<Upstream::LoadBalancerConfigPtr>
-  loadLegacy(Server::Configuration::ServerFactoryContext& factory_context,
-             const Upstream::ClusterProto& cluster) override;
 };
 
 } // namespace Subset

@@ -119,7 +119,7 @@ public:
   }
 
   inline static Event::MockTimer* assertMockTimer(Event::Timer* timer) {
-    if (timer == nullptr)
+    if (!timer)
       return nullptr;
     return dynamic_cast<Event::MockTimer*>(timer);
   }

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "envoy/common/time.h"
+#include <chrono>
+
 #include "envoy/extensions/resource_monitors/cpu_utilization/v3/cpu_utilization.pb.h"
 #include "envoy/server/resource_monitor.h"
 

@@ -130,9 +130,11 @@ TEST(Factory, PerRouteConfigNoLimits) {
   TestUtility::loadFromYaml(config_yaml, *proto_config);
 
   NiceMock<Server::Configuration::MockServerFactoryContext> context;
-  const auto result = factory.createRouteSpecificFilterConfig(
-      *proto_config, context, ProtobufMessage::getNullValidationVisitor());
-  EXPECT_EQ(result.status().message(), "limit must be set for per route filter config");
+  EXPECT_THROW(factory
+                   .createRouteSpecificFilterConfig(*proto_config, context,
+                                                    ProtobufMessage::getNullValidationVisitor())
+                   .value(),
+               EnvoyException);
 }
 } // namespace BandwidthLimitFilter
 } // namespace HttpFilters

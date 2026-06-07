@@ -146,9 +146,7 @@ public:
   void encodeBodyAndTrailers();
 
   // Getters and setters
-  Upstream::HostDescriptionOptConstRef upstreamHost() {
-    return makeOptRefFromPtr(upstream_host_.get());
-  }
+  Upstream::HostDescriptionConstSharedPtr& upstreamHost() { return upstream_host_; }
   void outlierDetectionTimeoutRecorded(bool recorded) {
     outlier_detection_timeout_recorded_ = recorded;
   }

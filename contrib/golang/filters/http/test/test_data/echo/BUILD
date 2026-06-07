@@ -1,15 +1,17 @@
-load("@io_bazel_rules_go//go:def.bzl", "go_library")
+load("@io_bazel_rules_go//go:def.bzl", "go_binary")
 
 licenses(["notice"])  # Apache 2
 
-go_library(
-    name = "echo",
+go_binary(
+    name = "filter.so",
     srcs = [
         "config.go",
         "filter.go",
     ],
+    out = "filter.so",
     cgo = True,
-    importpath = "example.com/test-data/echo",
+    importpath = "github.com/envoyproxy/envoy/contrib/golang/filters/http/test/test_data/echo",
+    linkmode = "c-shared",
     visibility = ["//visibility:public"],
     deps = [
         "//contrib/golang/common/go/api",

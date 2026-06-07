@@ -1,4 +1,4 @@
-package add_data
+package main
 
 import (
 	"net/url"

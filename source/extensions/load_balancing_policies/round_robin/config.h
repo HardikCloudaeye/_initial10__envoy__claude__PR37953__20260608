@@ -57,18 +57,16 @@ class Factory : public Common::FactoryBase<RoundRobinLbProto, RoundRobinCreator>
 public:
   Factory() : FactoryBase("envoy.load_balancing_policies.round_robin") {}
 
-  absl::StatusOr<Upstream::LoadBalancerConfigPtr>
-  loadConfig(Server::Configuration::ServerFactoryContext&,
-             const Protobuf::Message& config) override {
-    ASSERT(dynamic_cast<const RoundRobinLbProto*>(&config) != nullptr);
-    const RoundRobinLbProto& typed_config = dynamic_cast<const RoundRobinLbProto&>(config);
-    // TODO(wbocode): to merge the legacy and typed config and related constructors into one.
-    return Upstream::LoadBalancerConfigPtr{new TypedRoundRobinLbConfig(typed_config)};
-  }
+  Upstream::LoadBalancerConfigPtr loadConfig(Server::Configuration::ServerFactoryContext&,
+                                             const Protobuf::Message& config) override {
+    auto active_or_legacy = Common::ActiveOrLegacy<RoundRobinLbProto, ClusterProto>::get(&config);
+    ASSERT(active_or_legacy.hasLegacy() || active_or_legacy.hasActive());
 
-  absl::StatusOr<Upstream::LoadBalancerConfigPtr>
-  loadLegacy(Server::Configuration::ServerFactoryContext&, const ClusterProto& cluster) override {
-    return Upstream::LoadBalancerConfigPtr{new LegacyRoundRobinLbConfig(cluster)};
+    return active_or_legacy.hasLegacy()
+               ? Upstream::LoadBalancerConfigPtr{new LegacyRoundRobinLbConfig(
+                     *active_or_legacy.legacy())}
+               : Upstream::LoadBalancerConfigPtr{
+                     new TypedRoundRobinLbConfig(*active_or_legacy.active())};
   }
 };
 

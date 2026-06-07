@@ -1,4 +1,4 @@
-package metric
+package main
 
 import (
 	"net/url"
