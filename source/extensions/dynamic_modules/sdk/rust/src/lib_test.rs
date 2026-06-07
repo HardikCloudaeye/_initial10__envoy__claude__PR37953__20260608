@@ -5,18 +5,14 @@ use std::sync::atomic::AtomicBool; // This is used for testing the drop, not for
 #[test]
 fn test_envoy_dynamic_module_on_http_filter_config_new_impl() {
   struct TestHttpFilterConfig;
-  impl<EC: EnvoyHttpFilterConfig, EHF: EnvoyHttpFilter> HttpFilterConfig<EC, EHF>
-    for TestHttpFilterConfig
-  {
-  }
+  impl HttpFilterConfig for TestHttpFilterConfig {}
 
-  let mut envoy_filter_config = EnvoyHttpFilterConfigImpl {
+  let envoy_filter_config = EnvoyHttpFilterConfig {
     raw_ptr: std::ptr::null_mut(),
   };
-  let mut new_fn: NewHttpFilterConfigFunction<EnvoyHttpFilterConfigImpl, EnvoyHttpFilterImpl> =
-    |_, _, _| Some(Box::new(TestHttpFilterConfig));
+  let mut new_fn: NewHttpFilterConfigFunction = |_, _, _| Some(Box::new(TestHttpFilterConfig));
   let result = envoy_dynamic_module_on_http_filter_config_new_impl(
-    &mut envoy_filter_config,
+    envoy_filter_config,
     "test_name",
     "test_config",
     &new_fn,
@@ -30,7 +26,7 @@ fn test_envoy_dynamic_module_on_http_filter_config_new_impl() {
   // None should result in null pointer.
   new_fn = |_, _, _| None;
   let result = envoy_dynamic_module_on_http_filter_config_new_impl(
-    &mut envoy_filter_config,
+    envoy_filter_config,
     "test_name",
     "test_config",
     &new_fn,
@@ -44,10 +40,7 @@ fn test_envoy_dynamic_module_on_http_filter_config_destroy() {
   // Box.
   static DROPPED: AtomicBool = AtomicBool::new(false);
   struct TestHttpFilterConfig;
-  impl<EC: EnvoyHttpFilterConfig, EHF: EnvoyHttpFilter> HttpFilterConfig<EC, EHF>
-    for TestHttpFilterConfig
-  {
-  }
+  impl HttpFilterConfig for TestHttpFilterConfig {}
   impl Drop for TestHttpFilterConfig {
     fn drop(&mut self) {
       DROPPED.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -55,10 +48,9 @@ fn test_envoy_dynamic_module_on_http_filter_config_destroy() {
   }
 
   // This is a sort of round-trip to ensure the same control flow as the actual usage.
-  let new_fn: NewHttpFilterConfigFunction<EnvoyHttpFilterConfigImpl, EnvoyHttpFilterImpl> =
-    |_, _, _| Some(Box::new(TestHttpFilterConfig));
+  let new_fn: NewHttpFilterConfigFunction = |_, _, _| Some(Box::new(TestHttpFilterConfig));
   let config_ptr = envoy_dynamic_module_on_http_filter_config_new_impl(
-    &mut EnvoyHttpFilterConfigImpl {
+    EnvoyHttpFilterConfig {
       raw_ptr: std::ptr::null_mut(),
     },
     "test_name",
@@ -79,16 +71,14 @@ fn test_envoy_dynamic_module_on_http_filter_config_destroy() {
 fn test_envoy_dynamic_module_on_http_filter_new_destroy() {
   static DROPPED: AtomicBool = AtomicBool::new(false);
   struct TestHttpFilterConfig;
-  impl<EC: EnvoyHttpFilterConfig, EHF: EnvoyHttpFilter> HttpFilterConfig<EC, EHF>
-    for TestHttpFilterConfig
-  {
-    fn new_http_filter(&self, _envoy: &mut EC) -> Box<dyn HttpFilter<EHF>> {
+  impl HttpFilterConfig for TestHttpFilterConfig {
+    fn new_http_filter(&self, _envoy: EnvoyHttpFilterConfig) -> Box<dyn HttpFilter> {
       Box::new(TestHttpFilter)
     }
   }
 
   struct TestHttpFilter;
-  impl<EHF: EnvoyHttpFilter> HttpFilter<EHF> for TestHttpFilter {}
+  impl HttpFilter for TestHttpFilter {}
   impl Drop for TestHttpFilter {
     fn drop(&mut self) {
       DROPPED.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -97,7 +87,7 @@ fn test_envoy_dynamic_module_on_http_filter_new_destroy() {
 
   let filter_config = TestHttpFilterConfig;
   let result = envoy_dynamic_module_on_http_filter_new_impl(
-    &mut EnvoyHttpFilterConfigImpl {
+    EnvoyHttpFilterConfig {
       raw_ptr: std::ptr::null_mut(),
     },
     &filter_config,
@@ -115,10 +105,8 @@ fn test_envoy_dynamic_module_on_http_filter_new_destroy() {
 // This tests all the on_* methods on the HttpFilter trait through the actual entry points.
 fn test_envoy_dynamic_module_on_http_filter_callbacks() {
   struct TestHttpFilterConfig;
-  impl<EC: EnvoyHttpFilterConfig, EHF: EnvoyHttpFilter> HttpFilterConfig<EC, EHF>
-    for TestHttpFilterConfig
-  {
-    fn new_http_filter(&self, _envoy: &mut EC) -> Box<dyn HttpFilter<EHF>> {
+  impl HttpFilterConfig for TestHttpFilterConfig {
+    fn new_http_filter(&self, _envoy: EnvoyHttpFilterConfig) -> Box<dyn HttpFilter> {
       Box::new(TestHttpFilter)
     }
   }
@@ -131,10 +119,10 @@ fn test_envoy_dynamic_module_on_http_filter_callbacks() {
   static ON_RESPONSE_TRAILERS_CALLED: AtomicBool = AtomicBool::new(false);
 
   struct TestHttpFilter;
-  impl<EHF: EnvoyHttpFilter> HttpFilter<EHF> for TestHttpFilter {
+  impl HttpFilter for TestHttpFilter {
     fn on_request_headers(
       &mut self,
-      _envoy_filter: &mut EHF,
+      _envoy_filter: EnvoyHttpFilter,
       _end_of_stream: bool,
     ) -> abi::envoy_dynamic_module_type_on_http_filter_request_headers_status {
       ON_REQUEST_HEADERS_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -143,7 +131,7 @@ fn test_envoy_dynamic_module_on_http_filter_callbacks() {
 
     fn on_request_body(
       &mut self,
-      _envoy_filter: &mut EHF,
+      _envoy_filter: EnvoyHttpFilter,
       _end_of_stream: bool,
     ) -> abi::envoy_dynamic_module_type_on_http_filter_request_body_status {
       ON_REQUEST_BODY_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -152,7 +140,7 @@ fn test_envoy_dynamic_module_on_http_filter_callbacks() {
 
     fn on_request_trailers(
       &mut self,
-      _envoy_filter: &mut EHF,
+      _envoy_filter: EnvoyHttpFilter,
     ) -> abi::envoy_dynamic_module_type_on_http_filter_request_trailers_status {
       ON_REQUEST_TRAILERS_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
       abi::envoy_dynamic_module_type_on_http_filter_request_trailers_status::Continue
@@ -160,7 +148,7 @@ fn test_envoy_dynamic_module_on_http_filter_callbacks() {
 
     fn on_response_headers(
       &mut self,
-      _envoy_filter: &mut EHF,
+      _envoy_filter: EnvoyHttpFilter,
       _end_of_stream: bool,
     ) -> abi::envoy_dynamic_module_type_on_http_filter_response_headers_status {
       ON_RESPONSE_HEADERS_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -169,7 +157,7 @@ fn test_envoy_dynamic_module_on_http_filter_callbacks() {
 
     fn on_response_body(
       &mut self,
-      _envoy_filter: &mut EHF,
+      _envoy_filter: EnvoyHttpFilter,
       _end_of_stream: bool,
     ) -> abi::envoy_dynamic_module_type_on_http_filter_response_body_status {
       ON_RESPONSE_BODY_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -178,7 +166,7 @@ fn test_envoy_dynamic_module_on_http_filter_callbacks() {
 
     fn on_response_trailers(
       &mut self,
-      _envoy_filter: &mut EHF,
+      _envoy_filter: EnvoyHttpFilter,
     ) -> abi::envoy_dynamic_module_type_on_http_filter_response_trailers_status {
       ON_RESPONSE_TRAILERS_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
       abi::envoy_dynamic_module_type_on_http_filter_response_trailers_status::Continue
@@ -187,7 +175,7 @@ fn test_envoy_dynamic_module_on_http_filter_callbacks() {
 
   let filter_config = TestHttpFilterConfig;
   let filter = envoy_dynamic_module_on_http_filter_new_impl(
-    &mut EnvoyHttpFilterConfigImpl {
+    EnvoyHttpFilterConfig {
       raw_ptr: std::ptr::null_mut(),
     },
     &filter_config,

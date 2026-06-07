@@ -114,9 +114,7 @@ Network::FilterFactoryCb RedisProxyFilterConfigFactory::createFilterFactoryFromP
       THROW_IF_NOT_OK_REF(auth_client_factory_or_error.status());
 
       auth_client = std::make_unique<ExternalAuth::GrpcExternalAuthClient>(
-          THROW_OR_RETURN_VALUE(
-              auth_client_factory_or_error.value()->createUncachedRawAsyncClient(),
-              Grpc::RawAsyncClientPtr),
+          auth_client_factory_or_error.value()->createUncachedRawAsyncClient(),
           std::chrono::milliseconds(timeout_ms));
     }
 

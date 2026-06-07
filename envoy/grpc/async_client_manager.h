@@ -22,9 +22,9 @@ public:
    * exclusively. For example, some filters pass *this reference to raw client. In this case, the
    * client must be destroyed before the filter instance. In this case, the grpc client must be
    * owned by the filter instance exclusively.
-   * @return RawAsyncClientPtr async client or an error status.
+   * @return RawAsyncClientPtr async client.
    */
-  virtual absl::StatusOr<RawAsyncClientPtr> createUncachedRawAsyncClient() PURE;
+  virtual RawAsyncClientPtr createUncachedRawAsyncClient() PURE;
 
 private:
   friend class AsyncClientFactoryImpl;

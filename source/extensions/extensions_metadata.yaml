@@ -94,15 +94,11 @@ envoy.clusters.aggregate:
   - envoy.clusters
   security_posture: requires_trusted_downstream_and_upstream
   status: stable
-  type_urls:
-  - envoy.extensions.clusters.aggregate.v3.ClusterConfig
 envoy.clusters.dynamic_forward_proxy:
   categories:
   - envoy.clusters
   security_posture: robust_to_untrusted_downstream
   status: stable
-  type_urls:
-  - envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig
 envoy.clusters.static:
   categories:
   - envoy.clusters
@@ -113,13 +109,6 @@ envoy.clusters.strict_dns:
   - envoy.clusters
   security_posture: robust_to_untrusted_downstream_and_upstream
   status: stable
-envoy.clusters.dns:
-  categories:
-  - envoy.clusters
-  security_posture: robust_to_untrusted_downstream_and_upstream
-  status: stable
-  type_urls:
-  - envoy.extensions.clusters.dns.v3.DnsCluster
 envoy.clusters.original_dst:
   categories:
   - envoy.clusters
@@ -135,8 +124,6 @@ envoy.clusters.redis:
   - envoy.clusters
   security_posture: requires_trusted_downstream_and_upstream
   status: stable
-  type_urls:
-  - envoy.extensions.clusters.redis.v3.RedisClusterConfig
 envoy.clusters.logical_dns:
   categories:
   - envoy.clusters
@@ -1368,7 +1355,7 @@ envoy.upstreams.http.http:
   status: stable
 envoy.upstreams.http.http_protocol_options:
   categories:
-  - envoy.upstream_options
+  - envoy.upstreams
   security_posture: robust_to_untrusted_downstream
   status: stable
 envoy.upstreams.http.tcp:
@@ -1388,7 +1375,7 @@ envoy.upstreams.tcp.generic:
   status: stable
 envoy.upstreams.tcp.tcp_protocol_options:
   categories:
-  - envoy.upstream_options
+  - envoy.upstreams
   security_posture: unknown
   status: alpha
 envoy.upstream.local_address_selector.default_local_address_selector:
@@ -1401,8 +1388,8 @@ envoy.upstream.local_address_selector.default_local_address_selector:
 envoy.wasm.runtime.null:
   categories:
   - envoy.wasm.runtime
-  security_posture: robust_to_untrusted_downstream_and_upstream
-  status: stable
+  security_posture: unknown
+  status: alpha
 envoy.wasm.runtime.v8:
   categories:
   - envoy.wasm.runtime

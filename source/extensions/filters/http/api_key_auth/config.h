@@ -12,12 +12,12 @@ namespace HttpFilters {
 namespace ApiKeyAuth {
 
 class ApiKeyAuthFilterFactory
-    : public Common::ExceptionFreeFactoryBase<ApiKeyAuthProto, ApiKeyAuthPerRouteProto> {
+    : public Common::FactoryBase<ApiKeyAuthProto, ApiKeyAuthPerRouteProto> {
 public:
-  ApiKeyAuthFilterFactory() : ExceptionFreeFactoryBase("envoy.filters.http.api_key_auth") {}
+  ApiKeyAuthFilterFactory() : FactoryBase("envoy.filters.http.api_key_auth") {}
 
 private:
-  absl::StatusOr<Http::FilterFactoryCb>
+  Http::FilterFactoryCb
   createFilterFactoryFromProtoTyped(const ApiKeyAuthProto& config, const std::string& stats_prefix,
                                     Server::Configuration::FactoryContext& context) override;
   absl::StatusOr<Router::RouteSpecificFilterConfigConstSharedPtr>

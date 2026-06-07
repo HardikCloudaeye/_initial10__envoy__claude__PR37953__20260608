@@ -108,7 +108,7 @@ public:
   MockAsyncClientFactory();
   ~MockAsyncClientFactory() override;
 
-  MOCK_METHOD(absl::StatusOr<RawAsyncClientPtr>, createUncachedRawAsyncClient, ());
+  MOCK_METHOD(RawAsyncClientPtr, createUncachedRawAsyncClient, ());
 };
 
 class MockAsyncClientManager : public AsyncClientManager {

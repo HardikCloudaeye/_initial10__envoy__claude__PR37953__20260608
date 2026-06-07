@@ -196,7 +196,7 @@ protected:
   }
 
   void cleanUp() {
-    if (rlqs_connection_ != nullptr) {
+    if (rlqs_connection_) {
       ASSERT_TRUE(rlqs_connection_->close());
       ASSERT_TRUE(rlqs_connection_->waitForDisconnect());
     }

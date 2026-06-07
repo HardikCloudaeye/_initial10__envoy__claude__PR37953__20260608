@@ -20,10 +20,12 @@ namespace Http {
 
 namespace {
 
+template <class T> using FilterList = std::list<std::unique_ptr<T>>;
+
 // Shared helper for recording the latest filter used.
-template <class Filters>
-void recordLatestDataFilter(typename Filters::Iterator current_filter,
-                            typename Filters::Element*& latest_filter, Filters& filters) {
+template <class T>
+void recordLatestDataFilter(const typename FilterList<T>::iterator current_filter,
+                            T*& latest_filter, const FilterList<T>& filters) {
   // If this is the first time we're calling onData, just record the current filter.
   if (latest_filter == nullptr) {
     latest_filter = current_filter->get();
@@ -347,12 +349,8 @@ bool ActiveStreamDecoderFilter::canContinue() {
 
 bool ActiveStreamEncoderFilter::canContinue() {
   // As with ActiveStreamDecoderFilter::canContinue() make sure we do not
-  // continue if a local reply has been sent or ActiveStreamDecoderFilter::recreateStream() is
-  // called, etc.
-  return !parent_.state_.encoder_filter_chain_complete_ &&
-         (!Runtime::runtimeFeatureEnabled(
-              "envoy.reloadable_features.filter_chain_aborted_can_not_continue") ||
-          !parent_.stopEncoderFilterChain());
+  // continue if a local reply has been sent.
+  return !parent_.state_.encoder_filter_chain_complete_;
 }
 
 Buffer::InstancePtr ActiveStreamDecoderFilter::createBuffer() {
@@ -522,7 +520,8 @@ void FilterManager::applyFilterFactoryCb(FilterContext context, FilterFactoryCb&
   factory(callbacks);
 }
 
-void FilterManager::maybeContinueDecoding(StreamDecoderFilters::Iterator continue_data_entry) {
+void FilterManager::maybeContinueDecoding(
+    const std::list<ActiveStreamDecoderFilterPtr>::iterator& continue_data_entry) {
   if (continue_data_entry != decoder_filters_.end()) {
     // We use the continueDecoding() code since it will correctly handle not calling
     // decodeHeaders() again. Fake setting StopSingleIteration since the continueDecoding() code
@@ -537,9 +536,9 @@ void FilterManager::maybeContinueDecoding(StreamDecoderFilters::Iterator continu
 void FilterManager::decodeHeaders(ActiveStreamDecoderFilter* filter, RequestHeaderMap& headers,
                                   bool end_stream) {
   // Headers filter iteration should always start with the next filter if available.
-  StreamDecoderFilters::Iterator entry =
+  std::list<ActiveStreamDecoderFilterPtr>::iterator entry =
       commonDecodePrefix(filter, FilterIterationStartState::AlwaysStartFromNext);
-  StreamDecoderFilters::Iterator continue_data_entry = decoder_filters_.end();
+  std::list<ActiveStreamDecoderFilterPtr>::iterator continue_data_entry = decoder_filters_.end();
   bool terminal_filter_decoded_end_stream = false;
   ASSERT(!state_.decoder_filter_chain_complete_ || entry == decoder_filters_.end() ||
          (*entry)->end_stream_);
@@ -650,7 +649,8 @@ void FilterManager::decodeData(ActiveStreamDecoderFilter* filter, Buffer::Instan
   auto trailers_added_entry = decoder_filters_.end();
   const bool trailers_exists_at_start = filter_manager_callbacks_.requestTrailers().has_value();
   // Filter iteration may start at the current filter.
-  StreamDecoderFilters::Iterator entry = commonDecodePrefix(filter, filter_iteration_start_state);
+  std::list<ActiveStreamDecoderFilterPtr>::iterator entry =
+      commonDecodePrefix(filter, filter_iteration_start_state);
   bool terminal_filter_decoded_end_stream = false;
   ASSERT(!state_.decoder_filter_chain_complete_ || entry == decoder_filters_.end() ||
          (*entry)->end_stream_);
@@ -801,7 +801,7 @@ void FilterManager::decodeTrailers(ActiveStreamDecoderFilter* filter, RequestTra
   }
 
   // Filter iteration may start at the current filter.
-  StreamDecoderFilters::Iterator entry =
+  std::list<ActiveStreamDecoderFilterPtr>::iterator entry =
       commonDecodePrefix(filter, FilterIterationStartState::CanStartFromCurrent);
   bool terminal_filter_reached = false;
   ASSERT(!state_.decoder_filter_chain_complete_ || entry == decoder_filters_.end());
@@ -845,7 +845,7 @@ void FilterManager::decodeMetadata(ActiveStreamDecoderFilter* filter, MetadataMa
   filter_manager_callbacks_.resetIdleTimer();
 
   // Filter iteration may start at the current filter.
-  StreamDecoderFilters::Iterator entry =
+  std::list<ActiveStreamDecoderFilterPtr>::iterator entry =
       commonDecodePrefix(filter, FilterIterationStartState::CanStartFromCurrent);
 
   ASSERT(!(state_.filter_call_state_ & FilterCallState::DecodeMetadata));
@@ -897,7 +897,7 @@ void FilterManager::decodeMetadata(ActiveStreamDecoderFilter* filter, MetadataMa
 
 void FilterManager::disarmRequestTimeout() { filter_manager_callbacks_.disarmRequestTimeout(); }
 
-StreamEncoderFilters::Iterator
+std::list<ActiveStreamEncoderFilterPtr>::iterator
 FilterManager::commonEncodePrefix(ActiveStreamEncoderFilter* filter, bool end_stream,
                                   FilterIterationStartState filter_iteration_start_state) {
   // Only do base state setting on the initial call. Subsequent calls for filtering do not touch
@@ -931,7 +931,7 @@ FilterManager::commonEncodePrefix(ActiveStreamEncoderFilter* filter, bool end_st
   return std::next(filter->entry());
 }
 
-StreamDecoderFilters::Iterator
+std::list<ActiveStreamDecoderFilterPtr>::iterator
 FilterManager::commonDecodePrefix(ActiveStreamDecoderFilter* filter,
                                   FilterIterationStartState filter_iteration_start_state) {
   if (!filter) {
@@ -1184,7 +1184,7 @@ void FilterManager::encode1xxHeaders(ActiveStreamEncoderFilter* filter,
   // end-stream, and because there are normal headers coming there's no need for
   // complex continuation logic.
   // 100-continue filter iteration should always start with the next filter if available.
-  StreamEncoderFilters::Iterator entry =
+  std::list<ActiveStreamEncoderFilterPtr>::iterator entry =
       commonEncodePrefix(filter, false, FilterIterationStartState::AlwaysStartFromNext);
   for (; entry != encoder_filters_.end(); entry++) {
     ENVOY_EXECUTION_SCOPE(trackedStream(), &(*entry)->filter_context_);
@@ -1210,7 +1210,8 @@ void FilterManager::encode1xxHeaders(ActiveStreamEncoderFilter* filter,
   filter_manager_callbacks_.encode1xxHeaders(headers);
 }
 
-void FilterManager::maybeContinueEncoding(StreamEncoderFilters::Iterator continue_data_entry) {
+void FilterManager::maybeContinueEncoding(
+    const std::list<ActiveStreamEncoderFilterPtr>::iterator& continue_data_entry) {
   if (continue_data_entry != encoder_filters_.end()) {
     // We use the continueEncoding() code since it will correctly handle not calling
     // encodeHeaders() again. Fake setting StopSingleIteration since the continueEncoding() code
@@ -1231,9 +1232,9 @@ void FilterManager::encodeHeaders(ActiveStreamEncoderFilter* filter, ResponseHea
   disarmRequestTimeout();
 
   // Headers filter iteration should always start with the next filter if available.
-  StreamEncoderFilters::Iterator entry =
+  std::list<ActiveStreamEncoderFilterPtr>::iterator entry =
       commonEncodePrefix(filter, end_stream, FilterIterationStartState::AlwaysStartFromNext);
-  StreamEncoderFilters::Iterator continue_data_entry = encoder_filters_.end();
+  std::list<ActiveStreamEncoderFilterPtr>::iterator continue_data_entry = encoder_filters_.end();
 
   for (; entry != encoder_filters_.end(); entry++) {
     ENVOY_EXECUTION_SCOPE(trackedStream(), &(*entry)->filter_context_);
@@ -1317,7 +1318,7 @@ void FilterManager::encodeMetadata(ActiveStreamEncoderFilter* filter,
                                    MetadataMapPtr&& metadata_map_ptr) {
   filter_manager_callbacks_.resetIdleTimer();
 
-  StreamEncoderFilters::Iterator entry =
+  std::list<ActiveStreamEncoderFilterPtr>::iterator entry =
       commonEncodePrefix(filter, false, FilterIterationStartState::CanStartFromCurrent);
 
   for (; entry != encoder_filters_.end(); entry++) {
@@ -1404,9 +1405,9 @@ void FilterManager::encodeData(ActiveStreamEncoderFilter* filter, Buffer::Instan
   filter_manager_callbacks_.resetIdleTimer();
 
   // Filter iteration may start at the current filter.
-  StreamEncoderFilters::Iterator entry =
+  std::list<ActiveStreamEncoderFilterPtr>::iterator entry =
       commonEncodePrefix(filter, end_stream, filter_iteration_start_state);
-  StreamEncoderFilters::Iterator trailers_added_entry = encoder_filters_.end();
+  auto trailers_added_entry = encoder_filters_.end();
 
   const bool trailers_exists_at_start = filter_manager_callbacks_.responseTrailers().has_value();
   for (; entry != encoder_filters_.end(); entry++) {
@@ -1478,7 +1479,7 @@ void FilterManager::encodeTrailers(ActiveStreamEncoderFilter* filter,
   filter_manager_callbacks_.resetIdleTimer();
 
   // Filter iteration may start at the current filter.
-  StreamEncoderFilters::Iterator entry =
+  std::list<ActiveStreamEncoderFilterPtr>::iterator entry =
       commonEncodePrefix(filter, true, FilterIterationStartState::CanStartFromCurrent);
   for (; entry != encoder_filters_.end(); entry++) {
     ENVOY_EXECUTION_SCOPE(trackedStream(), &(*entry)->filter_context_);
@@ -1662,19 +1663,6 @@ FilterManager::createFilterChain(const FilterChainFactory& filter_chain_factory)
   if (state_.create_chain_result_.created()) {
     return state_.create_chain_result_;
   }
-
-  // After the filter chain creation is completed, the filter chain containers will not be
-  // modified. So, we can safely complete the initialization of the filter chain now.
-  Cleanup initialize_filter_chain([this]() {
-    for (auto iter = decoder_filters_.begin(); iter != decoder_filters_.end(); ++iter) {
-      (*iter)->entry_ = iter;
-    }
-    for (auto iter = encoder_filters_.begin(); iter != encoder_filters_.end(); ++iter) {
-      (*iter)->entry_ = iter;
-    }
-  });
-
-  // TODO(wbpcode): reserve memory for filters to avoid frequent reallocation.
 
   OptRef<DownstreamStreamFilterCallbacks> downstream_callbacks =
       filter_manager_callbacks_.downstreamCallbacks();
@@ -1930,7 +1918,7 @@ void FilterManager::resetStream(StreamResetReason reason,
 }
 
 bool FilterManager::isTerminalDecoderFilter(const ActiveStreamDecoderFilter& filter) const {
-  return !decoder_filters_.entries_.empty() && decoder_filters_.entries_.back().get() == &filter;
+  return !decoder_filters_.empty() && decoder_filters_.back().get() == &filter;
 }
 
 void ActiveStreamFilterBase::resetStream(Http::StreamResetReason reset_reason,

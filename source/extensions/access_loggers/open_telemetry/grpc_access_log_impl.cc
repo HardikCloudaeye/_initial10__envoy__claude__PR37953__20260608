@@ -117,8 +117,7 @@ GrpcAccessLoggerImpl::SharedPtr GrpcAccessLoggerCacheImpl::createLogger(
   auto factory_or_error = async_client_manager_.factoryForGrpcService(
       config.common_config().grpc_service(), scope_, true);
   THROW_IF_NOT_OK_REF(factory_or_error.status());
-  auto client = THROW_OR_RETURN_VALUE(factory_or_error.value()->createUncachedRawAsyncClient(),
-                                      Grpc::RawAsyncClientPtr);
+  auto client = factory_or_error.value()->createUncachedRawAsyncClient();
   return std::make_shared<GrpcAccessLoggerImpl>(std::move(client), config, dispatcher, local_info_,
                                                 scope_);
 }

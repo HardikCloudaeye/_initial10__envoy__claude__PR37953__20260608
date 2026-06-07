@@ -43,8 +43,7 @@ using Credentials = absl::flat_hash_map<std::string, std::string>;
  */
 class KeySources {
 public:
-  KeySources(const Protobuf::RepeatedPtrField<KeySourceProto>& proto_config,
-             absl::Status& creation_status);
+  KeySources(const Protobuf::RepeatedPtrField<KeySourceProto>& proto_config);
 
   /**
    * To get the API key from the incoming request.
@@ -64,8 +63,7 @@ public:
 private:
   class Source {
   public:
-    Source(absl::string_view header, absl::string_view query, absl::string_view cookie,
-           absl::Status& creation_status);
+    Source(absl::string_view header, absl::string_view query, absl::string_view cookie);
     absl::string_view getKey(const Http::RequestHeaderMap& headers, std::string& buffer) const;
 
   private:
@@ -83,16 +81,12 @@ private:
 struct ApiKeyAuthConfig {
 public:
   template <class ProtoType>
-  ApiKeyAuthConfig(const ProtoType& proto_config, absl::Status& creation_status)
-      : key_sources_(proto_config.key_sources(), creation_status) {
-    RETURN_ONLY_IF_NOT_OK_REF(creation_status);
-
+  ApiKeyAuthConfig(const ProtoType& proto_config) : key_sources_(proto_config.key_sources()) {
     credentials_.reserve(proto_config.credentials().size());
+
     for (const auto& credential : proto_config.credentials()) {
       if (credentials_.contains(credential.key())) {
-        creation_status = absl::InvalidArgumentError(
-            fmt::format("Duplicated credential key: '{}'", credential.key()));
-        return;
+        throw EnvoyException("Duplicate API key.");
       }
       credentials_[credential.key()] = credential.client();
     }
@@ -120,7 +114,7 @@ private:
 
 class RouteConfig : public Router::RouteSpecificFilterConfig {
 public:
-  RouteConfig(const ApiKeyAuthPerRouteProto& proto_config, absl::Status& creation_status);
+  RouteConfig(const ApiKeyAuthPerRouteProto& proto_config);
 
   /**
    * To get the optional reference of the credentials. If this returns an valid reference, then
@@ -157,7 +151,7 @@ struct AuthResult {
 class FilterConfig {
 public:
   FilterConfig(const ApiKeyAuthProto& proto_config, Stats::Scope& scope,
-               const std::string& stats_prefix, absl::Status& creation_status);
+               const std::string& stats_prefix);
 
   /**
    * To get the optional reference of the default credentials.

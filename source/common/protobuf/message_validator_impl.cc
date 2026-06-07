@@ -16,12 +16,9 @@ const char deprecation_error[] = " If continued use of this field is absolutely 
                                  "see " ENVOY_DOC_URL_RUNTIME_OVERRIDE_DEPRECATED " for "
                                  "how to apply a temporary and highly discouraged override.";
 
-absl::Status onDeprecatedFieldCommon(absl::string_view description, bool soft_deprecation,
-                                     bool skip_deprecated_logs) {
+absl::Status onDeprecatedFieldCommon(absl::string_view description, bool soft_deprecation) {
   if (soft_deprecation) {
-    if (!skip_deprecated_logs) {
-      ENVOY_LOG_MISC(warn, "Deprecated field: {}", absl::StrCat(description, deprecation_error));
-    }
+    ENVOY_LOG_MISC(warn, "Deprecated field: {}", absl::StrCat(description, deprecation_error));
   } else {
     return absl::InvalidArgumentError(absl::StrCat(description, deprecation_error));
   }
@@ -72,7 +69,7 @@ absl::Status WarningValidationVisitorImpl::onUnknownField(absl::string_view desc
 
 absl::Status WarningValidationVisitorImpl::onDeprecatedField(absl::string_view description,
                                                              bool soft_deprecation) {
-  return onDeprecatedFieldCommon(description, soft_deprecation, isSkipDeprecatedLogs());
+  return onDeprecatedFieldCommon(description, soft_deprecation);
 }
 
 void WarningValidationVisitorImpl::onWorkInProgress(absl::string_view description) {
@@ -86,7 +83,7 @@ absl::Status StrictValidationVisitorImpl::onUnknownField(absl::string_view descr
 
 absl::Status StrictValidationVisitorImpl::onDeprecatedField(absl::string_view description,
                                                             bool soft_deprecation) {
-  return onDeprecatedFieldCommon(description, soft_deprecation, isSkipDeprecatedLogs());
+  return onDeprecatedFieldCommon(description, soft_deprecation);
 }
 
 void StrictValidationVisitorImpl::onWorkInProgress(absl::string_view description) {
